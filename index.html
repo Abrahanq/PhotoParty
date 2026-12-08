@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sube tus fotos</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#111;color:#fff;display:flex;justify-content:center;padding:20px;margin:0}
+.c{max-width:420px;width:100%;text-align:center}
+input,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:0;font-size:16px;box-sizing:border-box}
+button{background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af);color:#fff;font-weight:bold}
+button:disabled{opacity:.5}
+#bar{height:8px;background:#333;border-radius:4px;overflow:hidden}
+#bar div{height:100%;width:0;background:#dd2a7b;transition:width .3s}
+.hp{position:absolute;left:-9999px}
+</style></head><body><div class="c">
+<h1>📸 Sube tus fotos</h1>
+<p>Solo los administradores podrán verlas.</p>
+<input id="autor" placeholder="Tu nombre o @instagram (opcional)" maxlength="30">
+<input id="codigo" placeholder="Código del evento" style="display:none">
+<input id="files" type="file" accept="image/*" multiple>
+<input class="hp" id="hp" tabindex="-1" autocomplete="off">
+<button id="btn">Subir</button>
+<div id="bar"><div></div></div>
+<p id="msg"></p>
+</div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbznQi_uNEpQ4Qs6yMdet1WX1jYhq77CRnHTOHVTYWYTQ2tKFHBoEOhmOoestzmdwDWy/exec';
+const USAR_CODIGO = false; // true si pusiste CODIGO en Apps Script
+const MAX_MB = 20;
+const $ = id => document.getElementById(id);
+if (USAR_CODIGO) $('codigo').style.display = 'block';
+const toB64 = f => new Promise((ok, ko) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(',')[1]);
+  r.onerror = ko;
+  r.readAsDataURL(f);
+});
+$('btn').onclick = async () => {
+  const fs = [...$('files').files];
+  if (!fs.length) return $('msg').textContent = 'Elige al menos una foto';
+  $('btn').disabled = true;
+  let ok = 0, fail = 0, err = '';
+  for (let i = 0; i < fs.length; i++) {
+    const f = fs[i];
+    $('msg').textContent = `Subiendo ${i + 1} de ${fs.length}...`;
+    try {
+      if (f.size > MAX_MB * 1048576) throw 'Archivo > ' + MAX_MB + 'MB';
+      const r = await fetch(API, { method: 'POST', body: JSON.stringify({
+        name: f.name, type: f.type || 'image/jpeg', data: await toB64(f),
+        autor: $('autor').value, codigo: $('codigo').value, hp: $('hp').value })});
+      const j = await r.json();
+      if (j.ok) ok++; else { fail++; err = j.error; }
+    } catch (e) { fail++; err = String(e); }
+    $('bar').firstElementChild.style.width = ((i + 1) / fs.length * 100) + '%';
+  }
+  $('msg').textContent = `✅ ${ok} subida(s)` + (fail ? ` · ❌ ${fail} fallaron (${err})` : '. ¡Gracias!');
+  $('files').value = '';
+  $('btn').disabled = false;
+};
+</script></body></html>
